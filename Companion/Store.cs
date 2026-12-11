@@ -1,3 +1,5 @@
+using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 
 namespace Companion;
@@ -13,11 +15,13 @@ public class StoreService
     {
         WriteIndented = true,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
     };
+
+    private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
 
     private readonly string _path;
     private readonly TimeSpan _storyInterval;
-    private readonly object _lock = new();
     private Store _store = new();
 
     public Store Store => _store;
@@ -33,29 +37,26 @@ public class StoreService
 
     public void Initialize()
     {
-        lock (_lock)
+        if (File.Exists(_path))
         {
-            if (File.Exists(_path))
+            try
             {
-                try
+                var json = File.ReadAllText(_path, Encoding.UTF8);
+                var loaded = JsonSerializer.Deserialize<Store>(json, JsonOpts);
+                if (loaded != null)
                 {
-                    var json = File.ReadAllText(_path);
-                    var loaded = JsonSerializer.Deserialize<Store>(json, JsonOpts);
-                    if (loaded != null)
-                    {
-                        _store = loaded;
-                        EnsureSeeded();
-                        return;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    Console.WriteLine($"[store] не удалось прочитать {_path}: {ex.Message}. Стартуем с чистого состояния.");
+                    _store = loaded;
+                    EnsureSeeded();
+                    return;
                 }
             }
-            Seed();
-            Save();
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[store] не удалось прочитать {_path}: {ex.Message}. Стартуем с чистого состояния.");
+            }
         }
+        Seed();
+        Save();
     }
 
     /// <summary>При первом запуске (или если истории потерялись) создаём шаблоны и стартовые факты.</summary>
@@ -92,20 +93,17 @@ public class StoreService
 
     public void Save()
     {
-        lock (_lock)
+        try
         {
-            try
-            {
-                var json = JsonSerializer.Serialize(_store, JsonOpts);
-                var tmp = _path + ".tmp";
-                File.WriteAllText(tmp, json);
-                File.Move(tmp, _path, overwrite: true);
-            }
-            catch (Exception ex)
-            {
-                // Хранилище недоступно — данные остаются в памяти, приложение живёт дальше.
-                Console.WriteLine($"[store] не удалось сохранить {_path}: {ex.Message}");
-            }
+            var json = JsonSerializer.Serialize(_store, JsonOpts);
+            var tmp = _path + ".tmp";
+            File.WriteAllText(tmp, json, Utf8NoBom);
+            File.Move(tmp, _path, overwrite: true);
+        }
+        catch (Exception ex)
+        {
+            // Хранилище недоступно — данные остаются в памяти, приложение живёт дальше.
+            Console.WriteLine($"[store] не удалось сохранить {_path}: {ex.Message}");
         }
     }
 
@@ -115,33 +113,28 @@ public class StoreService
     /// </summary>
     public void AdvanceStoriesIfDue()
     {
-        var changed = false;
-        lock (_lock)
+        var now = DateTimeOffset.Now;
+        if (now - _store.LastStoryAdvance < _storyInterval) return;
+
+        var story = _store.Stories.FirstOrDefault(s => !s.Done);
+        if (story == null) return;
+
+        var stage = story.Stages[story.Stage];
+        story.Stage++;
+        if (story.Stage >= story.Stages.Count) story.Done = true;
+
+        _store.LifeEvents.Add(new LifeEvent
         {
-            var now = DateTimeOffset.Now;
-            if (now - _store.LastStoryAdvance < _storyInterval) return;
+            At = now,
+            StoryTitle = story.Title,
+            Text = stage.Text,
+            MoodDelta = stage.MoodDelta,
+        });
+        if (_store.LifeEvents.Count > 50) _store.LifeEvents.RemoveRange(0, _store.LifeEvents.Count - 50);
 
-            var story = _store.Stories.FirstOrDefault(s => !s.Done);
-            if (story == null) return;
-
-            var stage = story.Stages[story.Stage];
-            story.Stage++;
-            if (story.Stage >= story.Stages.Count) story.Done = true;
-
-            _store.LifeEvents.Add(new LifeEvent
-            {
-                At = now,
-                StoryTitle = story.Title,
-                Text = stage.Text,
-                MoodDelta = stage.MoodDelta,
-            });
-            if (_store.LifeEvents.Count > 50) _store.LifeEvents.RemoveRange(0, _store.LifeEvents.Count - 50);
-
-            ApplyMood(stage.MoodDelta, stage.MoodReason, now);
-            _store.LastStoryAdvance = now;
-            changed = true;
-        }
-        if (changed) Save();
+        ApplyMood(stage.MoodDelta, stage.MoodReason, now);
+        _store.LastStoryAdvance = now;
+        Save();
     }
 
     /// <summary>Меняет настроение и пишет причину в журнал. Вызывается и от событий, и от разговора.</summary>

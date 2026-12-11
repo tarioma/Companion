@@ -24,7 +24,7 @@ public class LlmService
         _store = store;
         var apiKey = config["AI:ApiKey"];
         var baseUrl = config["AI:BaseUrl"] ?? "https://openrouter.ai/api/v1";
-        Model = config["AI:Model"] ?? "openai/gpt-4o-mini";
+        Model = config["AI:Model"] ?? "openrouter/free";
 
         if (string.IsNullOrWhiteSpace(apiKey))
         {
