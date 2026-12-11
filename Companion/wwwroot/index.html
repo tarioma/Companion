@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Аня — живой собеседник</title>
+<style>
+  :root {
+    --bg: #f7f4ef;
+    --panel: #ffffff;
+    --ink: #2b2620;
+    --muted: #8a8175;
+    --accent: #d96c47;
+    --accent-soft: #fdeee6;
+    --user-bubble: #d96c47;
+    --user-ink: #fff;
+    --bot-bubble: #ffffff;
+    --border: #e8e1d6;
+    --good: #4caf7d;
+    --bad: #d9534f;
+    --warn: #e0a82e;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* ---------- Шапка ---------- */
+  header.top {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 20px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .who { display: flex; align-items: center; gap: 12px; }
+  .avatar {
+    width: 44px; height: 44px; border-radius: 50%;
+    background: linear-gradient(135deg, #f4a259, #d96c47);
+    color: #fff; font-size: 22px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .name { font-weight: 700; font-size: 16px; }
+  .name .age { font-weight: 400; color: var(--muted); font-size: 13px; margin-left: 6px; }
+  .sub { font-size: 12px; color: var(--muted); }
+  .top-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+  .badge {
+    padding: 5px 12px; border-radius: 999px; font-size: 13px; font-weight: 600;
+    background: var(--accent-soft); color: var(--accent);
+    border: 1px solid #f3d3c2; white-space: nowrap;
+  }
+  .badge.demo { background: #fff4d6; color: #9a7b00; border-color: #ecd9a0; }
+  .badge.mood-bad { background: #fdecec; color: var(--bad); border-color: #f2c4c4; }
+  .badge.mood-good { background: #e9f7ef; color: var(--good); border-color: #bfe6cf; }
+
+  /* ---------- Layout ---------- */
+  main.layout {
+    flex: 1; display: flex; min-height: 0;
+  }
+  .chat-col {
+    flex: 1; display: flex; flex-direction: column; min-width: 0;
+    max-width: 860px; margin: 0 auto; width: 100%;
+  }
+  .messages {
+    flex: 1; overflow-y: auto; padding: 20px 16px 8px;
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  .msg {
+    max-width: 78%; padding: 10px 14px; border-radius: var(--radius);
+    font-size: 15px; line-height: 1.45; word-wrap: break-word;
+    animation: pop .18s ease-out;
+  }
+  @keyframes pop { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  .msg.user {
+    align-self: flex-end; background: var(--user-bubble); color: var(--user-ink);
+    border-bottom-right-radius: 4px;
+  }
+  .msg.bot {
+    align-self: flex-start; background: var(--bot-bubble); color: var(--ink);
+    border: 1px solid var(--border); border-bottom-left-radius: 4px;
+    display: flex; gap: 8px;
+  }
+  .msg.bot .mini-avatar {
+    width: 26px; height: 26px; border-radius: 50%; flex-shrink: 0; margin-top: 2px;
+    background: linear-gradient(135deg, #f4a259, #d96c47);
+    color: #fff; font-size: 12px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .msg .time { display: block; font-size: 10px; opacity: .55; margin-top: 4px; text-align: right; }
+  .msg.bot .time { text-align: left; }
+
+  .typing {
+    padding: 4px 20px 8px; font-size: 13px; color: var(--muted);
+    display: flex; align-items: center; gap: 6px;
+  }
+  .typing span {
+    width: 6px; height: 6px; border-radius: 50%; background: var(--muted);
+    animation: blink 1.2s infinite;
+  }
+  .typing span:nth-child(2) { animation-delay: .2s; }
+  .typing span:nth-child(3) { animation-delay: .4s; }
+  @keyframes blink { 0%,80%,100% { opacity: .25; } 40% { opacity: 1; } }
+
+  .chat-error {
+    margin: 0 16px 8px; padding: 10px 14px; border-radius: 10px;
+    background: #fdecec; color: var(--bad); font-size: 13px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .chat-error button {
+    border: 1px solid var(--bad); background: transparent; color: var(--bad);
+    border-radius: 8px; padding: 4px 10px; cursor: pointer; font-size: 12px; white-space: nowrap;
+  }
+
+  .composer {
+    display: flex; gap: 8px; padding: 12px 16px 16px;
+    border-top: 1px solid var(--border); background: var(--panel);
+  }
+  .composer input {
+    flex: 1; padding: 12px 16px; border-radius: 999px;
+    border: 1px solid var(--border); font-size: 15px; outline: none;
+    background: var(--bg); transition: border-color .15s;
+  }
+  .composer input:focus { border-color: var(--accent); background: #fff; }
+  .composer button {
+    padding: 12px 22px; border-radius: 999px; border: none;
+    background: var(--accent); color: #fff; font-size: 15px; font-weight: 600;
+    cursor: pointer; transition: opacity .15s;
+  }
+  .composer button:disabled { opacity: .5; cursor: default; }
+  .composer button:hover:not(:disabled) { opacity: .9; }
+
+  /* ---------- Боковая панель ---------- */
+  aside.side {
+    width: 340px; flex-shrink: 0;
+    border-left: 1px solid var(--border);
+    background: var(--panel);
+    overflow-y: auto;
+    padding: 14px;
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  .card {
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 12px 14px;
+  }
+  .card h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: 8px; }
+  .mood-big { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 700; margin-bottom: 6px; }
+  .mood-emoji { font-size: 26px; }
+  .bar { height: 6px; background: #e5ddd0; border-radius: 3px; overflow: hidden; margin: 6px 0; }
+  .bar > div { height: 100%; border-radius: 3px; transition: width .4s; }
+  .mood-reason { font-size: 13px; color: var(--muted); line-height: 1.4; }
+  .mood-log { margin-top: 8px; font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 3px; }
+  .mood-log .ev { display: flex; gap: 6px; }
+  .mood-log .delta-pos { color: var(--good); }
+  .mood-log .delta-neg { color: var(--bad); }
+
+  details.card summary {
+    font-size: 13px; font-weight: 700; cursor: pointer; color: var(--ink);
+    list-style: none; display: flex; align-items: center; justify-content: space-between;
+  }
+  details.card summary::after { content: "▾"; color: var(--muted); transition: transform .15s; }
+  details.card:not([open]) summary::after { transform: rotate(-90deg); }
+  details.card .body { margin-top: 10px; }
+
+  .story { border-left: 3px solid var(--accent); padding: 2px 0 2px 10px; margin-bottom: 12px; }
+  .story:last-child { margin-bottom: 0; }
+  .story .st-title { font-weight: 600; font-size: 14px; }
+  .story .st-friend { font-size: 11px; color: var(--accent); font-weight: 600; }
+  .story .st-stage { font-size: 12px; color: var(--muted); margin: 2px 0 4px; }
+  .story .st-bar { height: 4px; background: #e5ddd0; border-radius: 2px; overflow: hidden; margin-bottom: 6px; }
+  .story .st-bar > div { height: 100%; background: var(--accent); border-radius: 2px; }
+  .story .st-text { font-size: 13px; line-height: 1.4; color: #4d463c; }
+  .story.done .st-text { color: var(--muted); font-style: italic; }
+  .event {
+    font-size: 12px; color: #4d463c; background: #fff; border: 1px solid var(--border);
+    border-radius: 8px; padding: 6px 8px; margin-bottom: 6px; line-height: 1.35;
+  }
+  .event .ev-time { color: var(--muted); font-size: 10px; }
+
+  .news-item { margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+  .news-item:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+  .news-item .n-title { font-size: 14px; line-height: 1.35; }
+  .news-item .n-title a { color: var(--ink); text-decoration: none; }
+  .news-item .n-title a:hover { color: var(--accent); text-decoration: underline; }
+  .news-item .n-meta { display: flex; align-items: center; gap: 6px; margin-top: 4px; flex-wrap: wrap; }
+  .news-item .n-source { font-size: 11px; background: var(--accent-soft); color: var(--accent); padding: 2px 8px; border-radius: 999px; font-weight: 600; }
+  .news-item .n-date { font-size: 11px; color: var(--muted); }
+  .news-item .n-discuss {
+    margin-left: auto; font-size: 11px; border: 1px solid var(--accent); color: var(--accent);
+    background: transparent; border-radius: 999px; padding: 2px 10px; cursor: pointer;
+  }
+  .news-item .n-discuss:hover { background: var(--accent-soft); }
+  .news-status { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  .news-status.error { color: var(--bad); }
+  .news-refresh { font-size: 12px; border: 1px solid var(--border); background: #fff; border-radius: 8px; padding: 4px 10px; cursor: pointer; color: var(--ink); }
+  .news-refresh:hover { border-color: var(--accent); }
+
+  .fact-group { margin-bottom: 10px; }
+  .fact-group .fg-title { font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
+  .fact { font-size: 13px; line-height: 1.4; padding: 3px 0; color: #4d463c; }
+  .fact::before { content: "• "; color: var(--accent); }
+  .empty-hint { font-size: 13px; color: var(--muted); font-style: italic; }
+
+  .prefs label { display: block; font-size: 12px; color: var(--muted); margin: 8px 0 2px; }
+  .prefs select {
+    width: 100%; padding: 7px 10px; border-radius: 8px;
+    border: 1px solid var(--border); background: #fff; font-size: 14px; color: var(--ink);
+  }
+  .prefs .hint { font-size: 11px; color: var(--muted); margin-top: 8px; line-height: 1.4; }
+  .prefs button {
+    margin-top: 10px; width: 100%; padding: 8px; border-radius: 8px;
+    border: 1px solid var(--accent); background: transparent; color: var(--accent);
+    font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  .prefs button:hover { background: var(--accent-soft); }
+
+  /* ---------- Мобильная версия ---------- */
+  @media (max-width: 860px) {
+    body { overflow: auto; height: auto; min-height: 100vh; }
+    main.layout { flex-direction: column; }
+    .chat-col { min-height: 60vh; }
+    .messages { max-height: 55vh; }
+    aside.side {
+      width: 100%; border-left: none; border-top: 1px solid var(--border);
+      overflow: visible; padding: 12px;
+    }
+    .msg { max-width: 88%; }
+    header.top { padding: 10px 12px; }
+    .sub { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="who">
+    <div class="avatar">А</div>
+    <div>
+      <div class="name">Аня<span class="age">27 · Москва</span></div>
+      <div class="sub" id="personaSub">продукт-менеджер · финтех</div>
+    </div>
+  </div>
+  <div class="top-right">
+    <div class="badge" id="moodBadge">…</div>
+    <div class="badge demo" id="demoBadge" hidden>демо-режим</div>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="chat-col">
+    <div class="messages" id="messages"></div>
+    <div class="typing" id="typing" hidden><span></span><span></span><span></span>Аня печатает…</div>
+    <div class="chat-error" id="chatError" hidden>
+      <span id="chatErrorText"></span>
+      <button id="retryBtn">Повторить</button>
+    </div>
+    <form class="composer" id="chatForm">
+      <input id="chatInput" type="text" placeholder="Напиши Ане…" autocomplete="off" maxlength="2000" autofocus>
+      <button type="submit" id="sendBtn">Отправить</button>
+    </form>
+  </section>
+
+  <aside class="side">
+    <div class="card">
+      <h3>Настроение</h3>
+      <div class="mood-big"><span class="mood-emoji" id="moodEmoji">🙂</span><span id="moodLabel">…</span></div>
+      <div class="bar"><div id="moodBar" style="width:50%;background:var(--good)"></div></div>
+      <div class="mood-reason" id="moodReason"></div>
+      <div class="mood-log" id="moodLog"></div>
+    </div>
+
+    <details class="card" open>
+      <summary>Жизнь Ани</summary>
+      <div class="body" id="stories"></div>
+    </details>
+
+    <details class="card" open>
+      <summary>Новости Москвы</summary>
+      <div class="body">
+        <div class="news-status" id="newsStatus">Загрузка…</div>
+        <div id="newsList"></div>
+        <div style="margin-top:8px"><button class="news-refresh" id="newsRefresh">Обновить</button></div>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary>Что Аня помнит</summary>
+      <div class="body" id="memory"></div>
+    </details>
+
+    <details class="card">
+      <summary>Настройки общения</summary>
+      <div class="body prefs" id="prefs"></div>
+    </details>
+  </aside>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const messagesEl = $('messages'), input = $('chatInput'), sendBtn = $('sendBtn');
+let lastFailedText = null;
+
+const MOOD_EMOJI = v => v >= 60 ? '🌞' : v >= 20 ? '🙂' : v > -20 ? '😐' : v > -60 ? '😕' : '🌧';
+const MOOD_COLOR = v => v >= 20 ? 'var(--good)' : v > -20 ? 'var(--warn)' : 'var(--bad)';
+const fmtTime = iso => new Date(iso).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+const fmtDate = iso => new Date(iso).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
+
+async function api(path, opts) {
+  const res = await fetch(path, opts);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+// ---------- Чат ----------
+
+function addMessage(role, content, at) {
+  const div = document.createElement('div');
+  div.className = 'msg ' + (role === 'user' ? 'user' : 'bot');
+  if (role === 'user') {
+    div.innerHTML = `${escapeHtml(content)}<span class="time">${fmtTime(at)}</span>`;
+  } else {
+    div.innerHTML = `<div class="mini-avatar">А</div><div>${escapeHtml(content)}<span class="time">${fmtTime(at)}</span></div>`;
+  }
+  messagesEl.appendChild(div);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+  return div;
+}
+
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function showError(msg) {
+  $('chatErrorText').textContent = msg;
+  $('chatError').hidden = false;
+}
+function hideError() { $('chatError').hidden = true; lastFailedText = null; }
+
+$('retryBtn').onclick = () => {
+  if (lastFailedText) { hideError(); send(lastFailedText); }
+};
+
+async function send(text) {
+  text = (text || '').trim();
+  if (!text) return;
+  hideError();
+  addMessage('user', text, new Date().toISOString());
+  input.value = '';
+  input.disabled = true; sendBtn.disabled = true;
+  $('typing').hidden = false;
+
+  try {
+    const data = await api('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text })
+    });
+    addMessage('assistant', data.reply, new Date().toISOString());
+    updateMood(data.mood);
+    loadState(); // истории могли продвинуться, факты обновились
+  } catch (e) {
+    lastFailedText = text;
+    showError(e.message + '. Переписка сохранена — можно повторить.');
+  } finally {
+    $('typing').hidden = true;
+    input.disabled = false; sendBtn.disabled = false;
+    input.focus();
+  }
+}
+
+$('chatForm').onsubmit = e => { e.preventDefault(); send(input.value); };
+
+// ---------- Настроение ----------
+
+function moodEmoji(label, valence) { return MOOD_EMOJI(valence); }
+
+function updateMood(m) {
+  if (!m) return;
+  $('moodBadge').textContent = `${moodEmoji(m.label, m.valence)} ${m.label}`;
+  $('moodBadge').className = 'badge ' + (m.valence >= 20 ? 'mood-good' : m.valence <= -20 ? 'mood-bad' : '');
+  $('moodEmoji').textContent = moodEmoji(m.label, m.valence);
+  $('moodLabel').textContent = m.label;
+  $('moodBar').style.width = Math.round((m.valence + 100) / 2) + '%';
+  $('moodBar').style.background = MOOD_COLOR(m.valence);
+  $('moodReason').textContent = m.reason || '';
+  $('moodLog').innerHTML = (m.log || []).slice(0, 6).map(e =>
+    `<div class="ev"><span>${fmtTime(e.at)}</span><span class="${e.delta >= 0 ? 'delta-pos' : 'delta-neg'}">${e.delta >= 0 ? '+' : ''}${e.delta.toFixed(0)}</span><span>${escapeHtml(e.reason)}</span></div>`
+  ).join('');
+}
+
+// ---------- Состояние ----------
+
+async function loadState() {
+  try {
+    const s = await api('/api/state');
+    $('personaSub').textContent = `${s.persona.role.split(' в ')[0]} · ${s.persona.city}`;
+    updateMood(s.mood);
+    $('demoBadge').hidden = !s.demo;
+
+    $('stories').innerHTML = s.stories.map(st => {
+      const pct = Math.round(st.stage / st.total * 100);
+      const cls = st.done ? 'story done' : 'story';
+      const friend = st.friend ? `<span class="st-friend"> · ${escapeHtml(st.friend)}</span>` : '';
+      return `<div class="${cls}">
+        <div class="st-title">${escapeHtml(st.title)}${friend}</div>
+        <div class="st-stage">этап ${Math.min(st.stage + (st.done ? 0 : 1), st.total)}/${st.total}${st.done ? ' · завершена' : ''}</div>
+        ${!st.done ? `<div class="st-bar"><div style="width:${pct}%"></div></div>` : ''}
+        <div class="st-text">${escapeHtml(st.current)}</div>
+      </div>`;
+    }).join('') || '<div class="empty-hint">Историй пока нет</div>';
+
+    if (s.lifeEvents && s.lifeEvents.length) {
+      const eventsHtml = s.lifeEvents.map(e =>
+        `<div class="event"><div class="ev-time">${fmtDate(e.at)} · ${escapeHtml(e.storyTitle)}</div>${escapeHtml(e.text)}</div>`
+      ).join('');
+      $('stories').innerHTML = eventsHtml + $('stories').innerHTML;
+    }
+
+    renderMemory(s.facts);
+    renderPrefs(s.preferences);
+  } catch (e) {
+    console.error('state', e);
+  }
+}
+
+function renderMemory(f) {
+  const group = (title, items) => items && items.length
+    ? `<div class="fact-group"><div class="fg-title">${title}</div>${items.map(i => `<div class="fact">${escapeHtml(i.text)}</div>`).join('')}</div>`
+    : '';
+  const friendsHtml = f && f.friends ? Object.entries(f.friends).map(([name, items]) =>
+    `<div class="fact-group"><div class="fg-title">${escapeHtml(name)}</div>${items.map(i => `<div class="fact">${escapeHtml(i.text)}</div>`).join('')}</div>`
+  ).join('') : '';
+  $('memory').innerHTML =
+    group('О вас', f?.user) +
+    group('Об Ане', f?.persona) +
+    friendsHtml ||
+    '<div class="empty-hint">Пока пусто — по мере разговоров Аня будет запоминать важное.</div>';
+}
+
+const PREF_LABELS = {
+  style: ['Стиль общения', { 'дружеский': 'Как близкий друг', 'нейтральный': 'Нейтральный', 'формальный': 'Формальный' }],
+  humor: ['Юмор', { 'выкл': 'Без шуток', 'умеренно': 'Умеренно', 'максимум': 'Максимум' }],
+  initiative: ['Инициатива', { 'низкая': 'Низкая', 'средняя': 'Средняя', 'высокая': 'Высокая' }],
+  length: ['Длина ответов', { 'кратко': 'Кратко', 'обычно': 'Обычно', 'подробно': 'Подробно' }],
+};
+
+function renderPrefs(p) {
+  $('prefs').innerHTML = Object.entries(PREF_LABELS).map(([key, [label, options]]) => `
+    <label>${label}</label>
+    <select data-pref="${key}">
+      ${Object.entries(options).map(([val, text]) =>
+        `<option value="${val}" ${p[key] === val ? 'selected' : ''}>${text}</option>`).join('')}
+    </select>`).join('') +
+    `<div class="hint">Настройки меняют только стиль — характер, истории и ценности Ани остаются её собственными.</div>
+     <button id="prefsReset">Сбросить к исходным</button>`;
+
+  $('prefs').querySelectorAll('select').forEach(sel => {
+    sel.onchange = async () => {
+      const body = {}; body[sel.dataset.pref] = sel.value;
+      await api('/api/preferences', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+      });
+      loadState();
+    };
+  });
+  $('prefsReset').onclick = async () => {
+    await api('/api/preferences/reset', { method: 'POST' });
+    loadState();
+  };
+}
+
+// ---------- Новости ----------
+
+async function loadNews(refresh = false) {
+  $('newsStatus').textContent = 'Загрузка…';
+  $('newsStatus').className = 'news-status';
+  try {
+    const data = await api('/api/news' + (refresh ? '?refresh=true' : ''));
+    if (data.error && data.items.length === 0) {
+      $('newsStatus').textContent = 'Не удалось загрузить новости: ' + data.error;
+      $('newsStatus').className = 'news-status error';
+      $('newsList').innerHTML = '';
+      return;
+    }
+    $('newsStatus').textContent = data.fetchedAt
+      ? `Обновлено ${fmtTime(data.fetchedAt)}` + (data.error ? ' · (кэш, сервис недоступен)' : '')
+      : '';
+    $('newsList').innerHTML = data.items.map((n, idx) => `
+      <div class="news-item">
+        <div class="n-title"><a href="${escapeHtml(n.link)}" target="_blank" rel="noopener">${escapeHtml(n.title)}</a></div>
+        <div class="n-meta">
+          <span class="n-source">${escapeHtml(n.source)}</span>
+          <span class="n-date">${fmtDate(n.published)}</span>
+          <button class="n-discuss" data-idx="${idx}">обсудить</button>
+        </div>
+      </div>`).join('');
+
+    $('newsList').querySelectorAll('.n-discuss').forEach(btn => {
+      btn.onclick = () => {
+        const item = data.items[+btn.dataset.idx];
+        input.value = `Что думаешь про новость «${item.title}»?`;
+        send(input.value);
+      };
+    });
+  } catch (e) {
+    $('newsStatus').textContent = 'Ошибка: ' + e.message;
+    $('newsStatus').className = 'news-status error';
+  }
+}
+
+$('newsRefresh').onclick = () => loadNews(true);
+
+// ---------- Старт ----------
+
+async function loadHistory() {
+  try {
+    const history = await api('/api/chat/history');
+    for (const m of history) addMessage(m.role, m.content, m.at);
+    if (history.length === 0) {
+      addMessage('assistant', 'Привет! Я Аня — живой собеседник из Москвы. Расскажи о себе, я всё запомню. Или просто поболтай со мной 🙂', new Date().toISOString());
+    }
+  } catch (e) { console.error(e); }
+}
+
+loadHistory();
+loadState();
+loadNews();
+</script>
+</body>
+</html>
